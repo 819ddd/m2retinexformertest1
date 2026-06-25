@@ -22,6 +22,7 @@ from .registry import register_modality, get_modality, get_available_modalities
 from .depth import DepthFeatureExtractor
 from .dinov3 import DINOv3FeatureExtractor
 from .luminance import LuminanceFeatureExtractor
+from .pidinet import PiDiNetFeatureExtractor
 
 __all__ = [
     # Base classes
@@ -35,4 +36,5 @@ __all__ = [
     "DepthFeatureExtractor",
     "DINOv3FeatureExtractor",
     "LuminanceFeatureExtractor",
+    "PiDiNetFeatureExtractor",
 ]

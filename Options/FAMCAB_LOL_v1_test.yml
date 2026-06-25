@@ -1,0 +1,152 @@
+# ============================================================================
+# FAMCAB RetinexFormer — 100-iteration validation config
+# Based on LOL_v1.yml, using original basicsr training pipeline.
+# ============================================================================
+
+name: FAMCAB_LOL_v1_test
+model_type: ImageCleanModel
+scale: 1
+num_gpu: 1
+manual_seed: 100
+use_amp: false
+
+# ---------------------------------------------------------------------------
+# dataset and data loader settings
+# ---------------------------------------------------------------------------
+datasets:
+  train:
+    name: TrainSet
+    type: Dataset_PairedImage
+    dataroot_gt: data/LOLv1/Train/target
+    dataroot_lq: data/LOLv1/Train/input
+    geometric_augs: true
+
+    filename_tmpl: "{}"
+    io_backend:
+      type: disk
+
+    use_shuffle: true
+    num_worker_per_gpu: 4
+    batch_size_per_gpu: 2
+
+    mini_batch_sizes: [2]
+    iters: [600000]
+    gt_size: 128
+    gt_sizes: [128]
+
+    dataset_enlarge_ratio: 1
+    prefetch_mode: ~
+
+  val:
+    name: ValSet
+    type: Dataset_PairedImage
+    dataroot_gt: data/LOLv1/Test/target
+    dataroot_lq: data/LOLv1/Test/input
+    io_backend:
+      type: disk
+
+# ---------------------------------------------------------------------------
+# network structures
+# ---------------------------------------------------------------------------
+network_g:
+  type: FAMCABRetinexFormer
+  in_channels: 3
+  out_channels: 3
+  n_feat: 40
+  stage: 1              # single stage for 100-iter validation
+  num_blocks: [2, 4, 4]
+  fusion_type: gate
+  modalities:
+    depth:
+      enabled: true
+      encoder: vitb
+      checkpoint: Depth-Anything-V2/checkpoints/depth_anything_v2_vitb.pth
+      freeze: true
+
+# ---------------------------------------------------------------------------
+# path
+# ---------------------------------------------------------------------------
+path:
+  pretrain_network_g: ~
+  strict_load_g: true
+  resume_state: ~
+
+# ---------------------------------------------------------------------------
+# training settings
+# ---------------------------------------------------------------------------
+train:
+  total_iter: 100
+  warmup_iter: -1
+  use_grad_clip: true
+
+  scheduler:
+    type: ReduceLROnPlateau
+    mode: max
+    factor: 0.1
+    patience: 10
+    threshold: 0.001
+    threshold_mode: rel
+    cooldown: 5
+    min_lr: !!float 1e-10
+    metric: psnr
+
+  mixing_augs:
+    mixup: false
+    mixup_beta: 1.2
+    use_identity: true
+
+  optim_g:
+    type: Adam
+    lr: !!float 2e-4
+    betas: [0.9, 0.999]
+
+  pixel_opt:
+    type: L1Loss
+    loss_weight: 1
+    reduction: mean
+
+  perceptual_opt:
+    type: PerceptualLoss
+    layer_weights:
+      relu3_1: 1.0
+      relu4_1: 1.0
+      relu5_1: 1.0
+    vgg_type: vgg19
+    use_input_norm: true
+    perceptual_weight: 0.5
+    style_weight: 0
+    criterion: l1
+
+# ---------------------------------------------------------------------------
+# validation settings
+# ---------------------------------------------------------------------------
+val:
+  window_size: 4
+  val_freq: !!float 1e4      # no validation during 100-iter test
+  save_img: false
+  rgb2bgr: true
+  use_image: false
+  max_minibatch: 8
+  metrics:
+    psnr:
+      type: calculate_psnr
+      crop_border: 0
+      test_y_channel: false
+
+# ---------------------------------------------------------------------------
+# logging settings
+# ---------------------------------------------------------------------------
+logger:
+  print_freq: 10
+  save_checkpoint_freq: !!float 1e4
+  use_tb_logger: false
+  wandb:
+    project: ~
+    resume_id: ~
+
+# ---------------------------------------------------------------------------
+# dist training settings
+# ---------------------------------------------------------------------------
+dist_params:
+  backend: nccl
+  port: 29500
